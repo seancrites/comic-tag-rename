@@ -5,6 +5,7 @@
 Monolithic CLI tool for the full comic archive pipeline: canonical rename, CBR→CBZ conversion, flattening, contextual spam removal, and direct Comic Vine tagging with ComicInfo.xml.
 
 ## Goals of the Project
+
 - Make renaming and tagging comics simple and reliable from the command line.
 - Provide a direct Comic Vine path to metadata lookup and selection that reproduces (and improves on) the disambiguation behavior of tools like ComicTagger, without depending on it for the final tagging.
 - Handle common archive hygiene: flattening internal directory structures, removing "spam" images added by release groups.
@@ -13,19 +14,23 @@ Monolithic CLI tool for the full comic archive pipeline: canonical rename, CBR�
 - Stay focused and lightweight - no bloat.
 
 ## Philosophy / Ethos
+
 I created this as a personal tool because I needed rename + tag functionality without the overhead of full-featured applications (readers, catalogs, GUIs, etc.). The direct mode exists specifically to do the Comic Vine work independently.
 
 It is intentionally focused and lightweight. If it solves your problem too, or the code helps inspire your own projects, great - use it and enjoy. The primary purpose was (and is) my own workflow.
 
 ## Background
+
 This tool originally started life as a thin wrapper around [comictagger](https://github.com/comictagger/comictagger).
 
 The initial version added convenience features such as:
+
 - Automatic extraction of series, issue, volume, and year from filenames.
 - Passing `-m` metadata overrides and `--id` support to comictagger.
 - Handling single files vs. directories.
 
 As my needs evolved, several factors drove the project toward its current fully standalone form:
+
 - A strong preference for a minimal tool focused *solely* on renaming and tagging comics — without the broader functionality of comictagger (comic reader, cataloger, GUI, etc.).
 - Practical problems with comictagger's built-in name-based search and disambiguation for certain real-world files (e.g. "Transformers v01 - Robots in Disguise (2024).cbz" matching multiple 2024 series).
 - The desire for a reliable, direct Comic Vine integration that could be controlled and understood without relying on an external binary for the core lookup and tagging logic.
@@ -70,7 +75,7 @@ See the header comments in the script for detailed options and examples.
 
 ## Direct Comic Vine Mode (Standalone)
 
-`comic-rename-tag.sh` performs Comic Vine searches itself using a high-level strategy inspired by ComicTagger (broad volume search, client-side filtering for year/name/publisher, then efficient batched issue lookup using multi-volume filters). 
+`comic-rename-tag.sh` performs Comic Vine searches itself using a high-level strategy inspired by ComicTagger (broad volume search, client-side filtering for year/name/publisher, then efficient batched issue lookup using multi-volume filters).
 
 This is the heart of the "no bloat" ethos: you get reliable lookup and tagging *without* pulling in a full-featured app that includes readers, catalogs, GUIs, etc. The script is fully self-contained for its rename+tag purpose.
 
@@ -87,9 +92,11 @@ See the Background section (and the script header) for the relationship to Comic
 `comic-rename-tag.sh` performs flattening and spam removal **automatically** as part of its core tagging process (no separate step or extra tools required).
 
 ### Flattening
+
 During the archive rewrite pass (the same pass that injects `ComicInfo.xml`), all files are promoted to the root of the CBZ. Any internal subdirectories are discarded (their contents are moved up by basename). Empty directories are not recreated. This produces a clean, flat archive structure that most readers and catalogers prefer.
 
 ### Spam Image Detection (Automatic)
+
 When `comic-rename-tag.sh` rewrites an archive (during tagging), it runs a **contextual, per-archive** spam detector on the list of files inside the CBZ. This is the result of deep analysis on real collections and is the primary method used by the tagger.
 
 **How the contextual detector works (technical details):**
@@ -113,10 +120,11 @@ When `comic-rename-tag.sh` rewrites an archive (during tagging), it runs a **con
 The detector is deliberately conservative. Legitimate collected alternate/variant covers are usually kept because they still share the dominant tokens or overall name shape of the main content in that archive.
 
 **During the process the tagger prints:**
+
 - `Running Spam Detection for <cbz-name>...`
 - `Found N spam image(s).` or `No spam images found.`
-- For each successfully archived: `  Found spam image: <name> (<reason>) - archiving to <full path in spam-removed/>`
-- The familiar `  Pruning spam image: <name>` (during the rewrite) for those removed from the CBZ.
+- For each successfully archived: `Found spam image: <name> (<reason>) - archiving to <full path in spam-removed/>`
+- The familiar `Pruning spam image: <name>` (during the rewrite) for those removed from the CBZ.
 
 **Spam archiving to `spam-removed/` (with namespacing and safety):**
 
@@ -143,21 +151,22 @@ If you want more advanced or interactive spam review, you can explore other tool
 
 - bash, python3 (stdlib only for the direct tagging path; no external Python packages needed)
 - unrar (official, not unrar-free), zip, unzip: required for the built-in CBR→CBZ conversion inside comic-rename-tag.sh (when .cbr present).
-- A Comic Vine API key for any CV features (free at https://comicvine.gamespot.com/api/). Place it in a file named `api.key` next to the script or in your working directory.
+- A Comic Vine API key for any CV features (free at <https://comicvine.gamespot.com/api/>). Place it in a file named `api.key` next to the script or in your working directory.
 
 ## Installation / Publishing Notes
 
-Clone or download `comic-rename-tag.sh`. The research/ directory (and debug logs, plan files, etc.) is gitignored and not intended for the public release.
+Clone or download `comic-rename-tag.sh`.
 
 This project is licensed under the GNU General Public License v3.0 (see LICENSE).
 
 ## Attribution
 
-The direct CV lookup strategy is inspired by ComicTagger (https://github.com/comictagger/comictagger). See the script headers (especially comic-rename-tag.sh) for the h/t and full details — no substantial code was copied; this is a behavioral re-implementation using stdlib.
+The direct CV lookup strategy is inspired by ComicTagger (<https://github.com/comictagger/comictagger>). See the script headers (especially comic-rename-tag.sh) for the h/t and full details — no substantial code was copied; this is a behavioral re-implementation using stdlib.
 
 ## Contributing / Future
 
 Pull requests welcome for:
+
 - Improved spam keyword list or additional safe automatic heuristics (while keeping the conservative "do no harm" approach used by the tagger).
 - Enhanced flattening in the tag path.
 - More ComicInfo fields / better mapping.

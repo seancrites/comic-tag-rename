@@ -48,6 +48,13 @@
 #   All core work (convert, canonical rename, flatten, spam prune, CV tag) is
 #   inlined here.
 #
+# Requirements:
+#   - bash + coreutils (sed, tr, mktemp, etc.)
+#   - python3 >= 3.10 (stdlib only; written and tested against Python 3.10.12)
+#   - unzip (binary): required for CBZ verification (preflight check)
+#   - For .cbr files: unrar (official) + zip (checked on-demand during convert)
+#   - api.key file with your Comic Vine API key (see code for locations)
+#
 # Comic Vine ID feature:
 #   When you have a known Comic Vine issue ID (from the URL, e.g. 4000-1062954),
 #   you can force direct tagging with it.
@@ -109,6 +116,7 @@ SPAM_KEYWORDS_CSV=$(IFS=:; echo "${SPAM_KEYWORDS[*]}")
 # --- Monolithic inlined helpers (convert + canonical rename; no external scripts) ---
 # (Defined early so prep phase (after collection) can call them.)
 # convert_single_cbr_to_cbz: safe CBR→CBZ using detected utils (unrar+zip+unzip).
+# (unzip is preflighted at top level; unrar+zip are checked here on demand.)
 # Backup to .cbr-backup/ in same dir. Rollback on any failure. Top-level only.
 # Returns 0 on success (original .cbr removed, .cbz in its place), 1 on failure.
 convert_single_cbr_to_cbz() {
@@ -121,10 +129,11 @@ convert_single_cbr_to_cbz() {
     echo "  [CBR→CBZ] WARNING: 'unrar' not found — cannot convert $(basename "$cbr"). Install official unrar." >&2
     return 1
   fi
-  if ! command -v zip >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
-    echo "  [CBR→CBZ] WARNING: 'zip' or 'unzip' missing — cannot safely convert $(basename "$cbr")." >&2
+  if ! command -v zip >/dev/null 2>&1; then
+    echo "  [CBR→CBZ] WARNING: 'zip' not found — cannot safely convert $(basename "$cbr")." >&2
     return 1
   fi
+  # (unzip is already required by top-level preflight for CBZ verification)
 
   local dir
   dir="$(dirname "$cbr")"
@@ -305,6 +314,9 @@ if [ -z "${1:-}" ] && [ -z "$CV_ID" ]; then
   echo "A personal, monolithic tool for the full comic archive pipeline:"
   echo "canonical rename, CBR→CBZ, flattening, contextual spam removal, and direct Comic Vine tagging."
   echo ""
+  echo "Requires: python3 (>= 3.10, stdlib only; tested on 3.10.12), bash + coreutils, unzip."
+  echo "          unrar + zip only needed for .cbr conversion (checked per-file)."
+  echo ""
   echo "Options:"
   echo "  -I, --id, --cv-id ID     Force a specific Comic Vine issue ID"
   echo "                           (skips search; direct tag with known ID)."
@@ -325,6 +337,51 @@ if [ -z "${1:-}" ] && [ -z "$CV_ID" ]; then
   echo "  comic-rename-tag \"Some Issue (2011) (Digital) (DR & Quinch-Empire).cbr\""
   echo "             # converts, renames to ... #001 (2011).cbz, prunes, tags"
   echo "  comic-rename-tag -I 1062954 \"Transformers v01 - Robots in Disguise (2024).cbz\""
+  exit 1
+fi
+
+# --- Preflight checks for required tools ---
+# Python 3 is mandatory for canonical naming, CV search, tagging, etc.
+# The embedded Python code uses modern stdlib features (f-strings, | union types, etc.)
+# and only stdlib modules (no third-party packages).
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Error: 'python3' not found in PATH." >&2
+  echo "This script requires Python 3.10 or newer." >&2
+  echo "It was written and tested against Python 3.10.12." >&2
+  exit 1
+fi
+
+# Verify Python version and that key stdlib modules used by the script are available.
+python3 -c '
+import sys
+if sys.version_info < (3, 10):
+    print("Error: Python 3.10 or newer is required.", file=sys.stderr)
+    print("This script was written and tested against Python 3.10.12.", file=sys.stderr)
+    sys.exit(1)
+
+# Modules used across bash inline python3 -c and the cv_helper (all stdlib):
+required = [
+    "re", "os", "sys", "json", "difflib", "unicodedata",
+    "tempfile", "shutil", "zipfile", "collections",
+    "datetime", "urllib.request", "urllib.parse"
+]
+missing = []
+for m in required:
+    try:
+        __import__(m)
+    except ImportError:
+        missing.append(m)
+if missing:
+    print("Error: Python stdlib modules missing: " + ", ".join(missing), file=sys.stderr)
+    sys.exit(1)
+' || exit 1
+
+# 'unzip' (the binary) is used unconditionally for CBZ verification in the prep phase
+# (and during conversion). Python's zipfile is used for the actual read/write tagging.
+if ! command -v unzip >/dev/null 2>&1; then
+  echo "Error: 'unzip' not found in PATH." >&2
+  echo "'unzip' is required to verify .cbz files before processing." >&2
   exit 1
 fi
 
