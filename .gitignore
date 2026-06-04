@@ -1,0 +1,12 @@
+# Research and development files (not for public release)
+research/
+*.log
+cv-debug*
+tests/
+# Temporary
+*.tmp
+*~
+.DS_Store
+
+# Comic Vine API key (do not commit)
+api.key
